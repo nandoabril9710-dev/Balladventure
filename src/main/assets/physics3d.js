@@ -3,14 +3,43 @@
    A coupled radial spring surface redistributes volume; support sampling releases
    real mass into ballistic droplets. Not a volumetric fluid solver. */
 (function(root){
- const TAU=Math.PI*2,N=32,G=11.5;
+ const TAU=Math.PI*2,N=32,G=14;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),len=Math.hypot;
  const radius=m=>.48*Math.cbrt(Math.max(0,m)/100);
- const halfHeight=m=>radius(m)*.52;
+ const halfHeight=m=>radius(m)*.78;
  const directions=Array.from({length:N},(_,i)=>[Math.cos(i*TAU/N),Math.sin(i*TAU/N)]);
  const phase=(o,t)=>(t/(o.period||5)+(o.phase||0))*TAU;
+ // Immutable level footprints are indexed in world XZ, including the full travel
+ // range of moving platforms. Height is deliberately not culled: overlapping
+ // floors, ramps and bascules still use exact narrow-phase surface tests.
+ const spatialCache=new WeakMap(),BIN=20,emptyPlatforms=[];
+ function spatial(level){
+  const platforms=level.platforms||emptyPlatforms;let cache=spatialCache.get(level);
+  if(cache&&cache.platforms===platforms&&cache.count===platforms.length)return cache;
+  cache={platforms,count:platforms.length,bins:new Map(),byId:new Map(),tilts:[],queries:0,tested:0,maxCandidates:0};
+  for(const o of platforms){
+   cache.byId.set(o.id,o);if(o.type==='tilt')cache.tilts.push(o);
+   const c=Math.abs(Math.cos(o.yaw||0)),s=Math.abs(Math.sin(o.yaw||0)),r=o.r||Math.min(o.w||4,o.d||4)*.5;
+   const round=o.type==='disc'&&o.visual!=='leaf';
+   const ex=(round?r:c*(o.w||4)*.5+s*(o.d||4)*.5)+Math.abs(o.travelX||0)+.001;
+   const ez=(round?r:s*(o.w||4)*.5+c*(o.d||4)*.5)+Math.abs(o.travelZ||0)+.001;
+   for(let x=Math.floor(((o.x||0)-ex)/BIN);x<=Math.floor(((o.x||0)+ex)/BIN);x++)for(let z=Math.floor(((o.z||0)-ez)/BIN);z<=Math.floor(((o.z||0)+ez)/BIN);z++){
+    const key=x+','+z;let list=cache.bins.get(key);if(!list)cache.bins.set(key,list=[]);list.push(o);
+   }
+  }
+  spatialCache.set(level,cache);return cache;
+ }
+ function candidates(level,x,z,x2=x,z2=z,padding=0){
+  const cache=spatial(level),minX=Math.floor((Math.min(x,x2)-padding)/BIN),maxX=Math.floor((Math.max(x,x2)+padding)/BIN),minZ=Math.floor((Math.min(z,z2)-padding)/BIN),maxZ=Math.floor((Math.max(z,z2)+padding)/BIN);
+  let list;
+  if(minX===maxX&&minZ===maxZ)list=cache.bins.get(minX+','+minZ)||emptyPlatforms;
+  else{const found=new Set();for(let bx=minX;bx<=maxX;bx++)for(let bz=minZ;bz<=maxZ;bz++)for(const o of cache.bins.get(bx+','+bz)||emptyPlatforms)found.add(o);list=[...found];}
+  cache.queries++;cache.tested+=list.length;cache.maxCandidates=Math.max(cache.maxCandidates,list.length);return list;
+ }
+ function broadphaseStats(level){const c=spatial(level);return {platforms:c.count,bins:c.bins.size,queries:c.queries,averageCandidates:c.queries?c.tested/c.queries:0,maxCandidates:c.maxCandidates};}
  function platformPose(o,t,world){
   const pose={x:o.x||0,z:o.z||0,y:o.y||0,yaw:o.yaw||0,tiltX:0,tiltZ:0,vy:0};
+  const swing=Math.sin(phase(o,t));pose.x+=(o.travelX||0)*swing;pose.z+=(o.travelZ||0)*swing;
   if(o.type==='lift'){
    const a=o.amp??1.2,w=TAU/(o.period||5),p=phase(o,t);
    pose.y+=Math.sin(p)*a;pose.vy=Math.cos(p)*a*w;
@@ -25,7 +54,9 @@
   if(o.relay&&!world?.activated?.has(o.relay))return null;
   const q=platformPose(o,t,world),dx=x-q.x,dz=z-q.z,c=Math.cos(q.yaw),s=Math.sin(q.yaw);
   const lx=dx*c-dz*s,lz=dx*s+dz*c;
-  if(o.type==='disc'){
+  if(o.visual==='leaf'){
+   if((lx/((o.w||4)*.5))**2+(lz/((o.d||4)*.5))**2>1.00001)return null;
+  }else if(o.type==='disc'){
    if(lx*lx+lz*lz>(o.r||Math.min(o.w||4,o.d||4)*.5)**2+.00001)return null;
   }else if(Math.abs(lx)>(o.w||4)*.5+.00001||Math.abs(lz)>(o.d||4)*.5+.00001)return null;
   let gx=0,gz=0;
@@ -39,7 +70,7 @@
  function surface(level,x,z,t=0,world){
   let best=null;
   const ceiling=world?.p?world.p.y-halfHeight(world.p.m)+.48:Infinity;
-  for(const o of level.platforms||[]){
+  for(const o of candidates(level,x,z)){
    const hit=sample(o,x,z,t,world);
    if(hit&&hit.height<=ceiling&&(!best||hit.height>best.height))best=hit;
   }
@@ -63,7 +94,9 @@
  function create(level){
   const start=level.start||{x:0,y:0,z:0};
   const w={p:{x:start.x||0,y:start.y||0,z:start.z||0,vx:0,vy:0,vz:0,m:100,skin:Array(N).fill(1),skinV:Array(N).fill(0),grounded:true,support:null,fall:0,wobble:0,shear:0,lipX:0,lipZ:0},time:0,state:'run',beads:[],particles:[],activated:new Set(),collected:new Set(),visited:new Set(),checkpoint:null,events:[],tilts:{},loss:0,committed:0,explored:0,recovered:0,spillBank:0,spillCooldown:0,collisionCooldown:0};
-  const hit=surface(level,w.p.x,w.p.z,0);w.p.y=(hit?.height??start.y??0)+halfHeight(100);w.p.support=hit?.platform.id||null;
+  Object.assign(w.p,{squash:0,squashV:0,slushX:0,slushZ:0,expression:'calm',jumpAge:0,jumpConsumed:false,lastGroundedTime:0});w.jumpHeld=false;w.jumpBufferUntil=-1;
+  let hit=null;for(const o of candidates(level,w.p.x,w.p.z)){const q=sample(o,w.p.x,w.p.z,0,w);if(q&&q.height<=(start.y??0)+.65&&(!hit||q.height>hit.height))hit=q;}
+  hit??=surface(level,w.p.x,w.p.z,0);w.p.y=(hit?.height??start.y??0)+halfHeight(100);w.p.support=hit?.platform.id||null;w.p.grounded=!!hit;w.lastGroundY=hit?.height??start.y??0;if(!hit)w.p.lastGroundedTime=-Infinity;
   w.minY=Math.min(...(level.platforms||[]).map(p=>(p.y||0)-Math.abs(p.amp||0)),0)-6;
   return w;
  }
@@ -85,7 +118,7 @@
   }
  }
  function updateTilts(w,level,dt){
-  for(const o of level.platforms||[])if(o.type==='tilt'){
+  for(const o of spatial(level).tilts){
    const q=w.tilts[o.id]??=( {x:0,z:0} );
    const on=w.p.support===o.id&&w.p.grounded,c=Math.cos(o.yaw||0),s=Math.sin(o.yaw||0),dx=w.p.x-(o.x||0),dz=w.p.z-(o.z||0);
    const targetX=on?clamp((dx*c-dz*s)/((o.w||4)*.5),-1,1)*-.22:0;
@@ -162,42 +195,103 @@
   const droplets=w.beads.filter(b=>!b.relay&&b.life>0&&b.y>w.minY).reduce((n,b)=>n+b.m,0);
   return w.p.m+capsules+droplets+w.spillBank>=(level.need||50)-.01;
  }
+ function startJump(w,held,carry=0){
+  const p=w.p;w.totalJumps=(w.totalJumps||0)+1;p.vy=6.6+Math.max(0,carry);p.grounded=false;p.support=null;p.jumping=true;p.jumpAge=0;p.jumpConsumed=true;p.jumpCut=!held;p.lastGroundedTime=-Infinity;
+  p.vx+=w.carryX||0;p.vz+=w.carryZ||0;w.carryX=w.carryZ=0;
+  p.squashV=(p.squashV||0)+2.6;p.wobble=.8;p.expression='jump';w.jumpBufferUntil=-1;
+  if(!held)p.vy*=.55;
+  emit(w,'jump','Salto. Mantén pulsado para ganar altura.');
+ }
+ function bodyDeformation(p,dt,ax,az){
+  p.squashV??=0;p.squash??=0;p.slushX??=0;p.slushZ??=0;
+  const target=p.grounded?0:clamp(p.vy*.013,-.08,.11),count=Math.max(1,Math.ceil(dt*180)),h=dt/count;
+  for(let i=0;i<count;i++){p.squashV+=(90*(target-p.squash)-10*p.squashV)*h;p.squash=clamp(p.squash+p.squashV*h,-.30,.24);}
+  const follow=1-Math.exp(-dt*9);p.slushX+=(clamp(-ax*.003,-.11,.11)-p.slushX)*follow;p.slushZ+=(clamp(-az*.003,-.11,.11)-p.slushZ)*follow;
+  if(p.grounded)p.expression=p.squash<-.055?'land':p.shear>.25?'strain':'calm';else p.expression=p.vy>0?'jump':'fall';
+ }
+ function volumeCollision(w,level){
+  const p=w.p,r=radius(p.m)*.80,hh=halfHeight(p.m);
+  for(const o of candidates(level,p.x,p.z,p.x,p.z,r+.01)){
+   if(o.relay&&!w.activated.has(o.relay))continue;
+   const pose=platformPose(o,w.time,w),c=Math.cos(pose.yaw),s=Math.sin(pose.yaw),dx=p.x-pose.x,dz=p.z-pose.z,lx=dx*c-dz*s,lz=dx*s+dz*c;
+   const localX=clamp(lx,-(o.w||4)*.5,(o.w||4)*.5),localZ=clamp(lz,-(o.d||4)*.5,(o.d||4)*.5);
+   const edgeX=pose.x+localX*c+localZ*s,edgeZ=pose.z-localX*s+localZ*c;
+   const top=sample(o,p.x,p.z,w.time,w)?.height??sample(o,edgeX,edgeZ,w.time,w)?.height??pose.y,bottom=top-(o.h??.6);
+   if(p.y-hh>=top-.065||p.y+hh<=bottom+.02)continue;
+   let nx=0,nz=0,depth=0;
+   if(o.visual==='leaf'){
+    const rx=(o.w||4)*.5+r,rz=(o.d||4)*.5+r,q=len(lx/rx,lz/rz);
+    if(q<1){const tx=q?lx/q:rx,tz=q?lz/q:0,ex=tx-lx,ez=tz-lz,d=len(ex,ez);nx=d?ex/d:1;nz=d?ez/d:0;depth=d;}
+   }else if(o.type==='disc'){
+    const R=o.r||Math.min(o.w||4,o.d||4)*.5,d=len(lx,lz);if(d<R+r){nx=d?lx/d:1;nz=d?lz/d:0;depth=R+r-d;}
+   }else{
+    const a=(o.w||4)*.5,b=(o.d||4)*.5,qx=clamp(lx,-a,a),qz=clamp(lz,-b,b),ex=lx-qx,ez=lz-qz,d=len(ex,ez);
+    if(d>0&&d<r){nx=ex/d;nz=ez/d;depth=r-d;}
+    else if(d===0){const px=a+r-Math.abs(lx),pz=b+r-Math.abs(lz);if(px<pz){nx=lx>=0?1:-1;depth=px;}else{nz=lz>=0?1:-1;depth=pz;}}
+   }
+   if(depth>0){const wx=nx*c+nz*s,wz=-nx*s+nz*c;p.x+=wx*(depth+.002);p.z+=wz*(depth+.002);const v=p.vx*wx+p.vz*wz;if(v<0){p.vx-=wx*v;p.vz-=wz*v;}p.wobble=Math.max(p.wobble,.45);}
+  }
+ }
  function step(w,level,dt,command={}){
   if(w.state!=='run'||!Number.isFinite(dt)||dt<=0)return;
-  dt=Math.min(dt,.04);w.time+=dt;w.spillCooldown-=dt;w.collisionCooldown-=dt;
-  const p=w.p,oldX=p.vx,oldZ=p.vz,br=!!command.brake,mag=len(command.x||0,command.z||0),div=Math.max(1,mag),ax=(command.x||0)/div,az=(command.z||0)/div;
-  updateTilts(w,level,dt);
-  const ground=surface(level,p.x,p.z,w.time,w),foot=p.y-halfHeight(p.m);
-  const near=ground&&foot>=ground.height-.48&&foot<=ground.height+.16&&p.vy<=ground.vy+1;
-  if(near){p.grounded=true;p.support=ground.platform.id;p.y=ground.height+halfHeight(p.m);p.vy=ground.vy;p.fall=0;}else{p.grounded=false;p.support=null;}
-  const material=ground?.platform.material||'ceramic',drag=br?11:material==='ice'?.75:material==='gel'?6:2.5;
-  const acceleration=br?5.5:material==='gel'?9:13.5;
-  const gx=p.grounded?-G*(ground.nx||0):0,gz=p.grounded?-G*(ground.nz||0):0;
-  let fx=0,fz=0;
-  if(p.grounded){
-   fx=ground.flowX||0;fz=ground.flowZ||0;
-   if(material==='current'){const f=Math.sin(w.time*TAU/(ground.platform.flowPeriod||4));fx*=f;fz*=f;}
+  dt=Math.min(dt,.04);const previousTime=w.time;w.time+=dt;w.spillCooldown-=dt;w.collisionCooldown-=dt;
+  const p=w.p,oldX=p.vx,oldZ=p.vz,br=!!command.brake,held=!!command.jump,mag=len(command.x||0,command.z||0),div=Math.max(1,mag),ax=(command.x||0)/div,az=(command.z||0)/div;
+  if(held&&!w.jumpHeld)w.jumpBufferUntil=w.time+.13;
+  if(!held&&w.jumpHeld&&p.jumping&&p.vy>0&&!p.jumpCut){if(p.jumpAge<.18)p.vy*=.45;p.jumpCut=true;}
+  w.jumpHeld=held;updateTilts(w,level,dt);
+  w.carryX=w.carryZ=0;
+  if(p.grounded&&p.support){
+   const o=spatial(level).byId.get(p.support);
+   if(o){const a=platformPose(o,previousTime,w),b=platformPose(o,w.time,w);w.carryX=(b.x-a.x)/dt;w.carryZ=(b.z-a.z)/dt;p.x+=b.x-a.x;p.z+=b.z-a.z;const q=sample(o,p.x,p.z,w.time,w);if(q){p.y=q.height+halfHeight(p.m);p.vy=q.vy;}}
   }
-  const grip=p.grounded?1:.18;
-  p.vx=(p.vx+(ax*acceleration*grip+gx+fx)*dt)*Math.exp(-dt*(p.grounded?drag:.15));
-  p.vz=(p.vz+(az*acceleration*grip+gz+fz)*dt)*Math.exp(-dt*(p.grounded?drag:.15));
-  const speed=len(p.vx,p.vz),max=material==='ice'?6.2:5.2;if(speed>max){p.vx*=max/speed;p.vz*=max/speed;}
-  p.x+=p.vx*dt;p.z+=p.vz*dt;
-  collide(w,level,dt);
+  let ground=surface(level,p.x,p.z,w.time,w),foot=p.y-halfHeight(p.m);
+  const near=ground&&!p.jumping&&foot>=ground.height-.07&&foot<=ground.height+.17&&p.vy<=ground.vy+.6;
+  if(near){p.grounded=true;p.support=ground.platform.id;p.y=ground.height+halfHeight(p.m);p.vy=ground.vy;p.fall=0;p.lastGroundedTime=w.time;p.jumpConsumed=false;}else{p.grounded=false;p.support=null;}
+  if(w.jumpBufferUntil>=w.time&&!p.jumpConsumed&&(p.grounded||w.time-(p.lastGroundedTime??-Infinity)<=.12))startJump(w,held,ground?.vy||0);
+  const material=ground?.platform.material||'grass',drag=br?11:material==='ice'||material==='wet'?.85:material==='gel'?6:material==='rock'?2.8:material==='wood'?2.3:2.5;
+  const acceleration=br?5.5:material==='gel'?9:13.5,gx=p.grounded?-G*(ground.nx||0):0,gz=p.grounded?-G*(ground.nz||0):0;
+  let fx=0,fz=0;if(p.grounded){fx=ground.flowX||0;fz=ground.flowZ||0;if(material==='current'){const f=Math.sin(w.time*TAU/(ground.platform.flowPeriod||4));fx*=f;fz*=f;}}
+  const grip=p.grounded?1:.35;
+  p.vx=(p.vx+(ax*acceleration*grip+gx+fx)*dt)*Math.exp(-dt*(p.grounded?drag:.12));p.vz=(p.vz+(az*acceleration*grip+gz+fz)*dt)*Math.exp(-dt*(p.grounded?drag:.12));
+  const speed=len(p.vx,p.vz),max=material==='ice'||material==='wet'?6.2:5.2;if(speed>max){p.vx*=max/speed;p.vz*=max/speed;}
+  const previous={x:p.x,y:p.y,z:p.z,foot:p.y-halfHeight(p.m),head:p.y+halfHeight(p.m)};
+  p.x+=p.vx*dt;p.z+=p.vz*dt;collide(w,level,dt);
   const next=surface(level,p.x,p.z,w.time,w);
-  if(p.grounded&&next&&Math.abs(next.height-(p.y-halfHeight(p.m)))<.5){p.y=next.height+halfHeight(p.m);p.vy=next.vy;p.support=next.platform.id;}
+  if(p.grounded&&next&&Math.abs(next.height-previous.foot)<.23){p.y=next.height+halfHeight(p.m);p.vy=next.vy;p.support=next.platform.id;}
   else{
-   p.grounded=false;p.vy-=G*dt;p.y+=p.vy*dt;p.fall+=dt;
-   if(next&&p.y-halfHeight(p.m)<=next.height&&p.y-halfHeight(p.m)>next.height-.5&&p.vy<next.vy){p.y=next.height+halfHeight(p.m);p.vy=next.vy;p.grounded=true;p.support=next.platform.id;p.fall=0;p.wobble=.8;}
+   p.grounded=false;p.support=null;p.jumpAge=(p.jumpAge||0)+dt;
+   p.vy-=G*(p.jumping&&held&&p.jumpAge<.2&&p.vy>0?.65:1)*dt;p.y+=p.vy*dt;p.fall+=dt;
+   let landing=null;
+   for(const o of candidates(level,previous.x,previous.z,p.x,p.z,.01)){
+    const a=sample(o,previous.x,previous.z,previousTime,w),b=sample(o,p.x,p.z,w.time,w);if(!b)continue;
+    const oldHeight=a?.height??b.height,relative=p.vy-b.vy;
+    if(relative<=0&&previous.foot>=oldHeight-.035&&p.y-halfHeight(p.m)<=b.height+.015&&(!landing||b.height>landing.height))landing=b;
+   }
+   if(landing){
+    const impact=Math.max(0,landing.vy-p.vy);p.y=landing.height+halfHeight(p.m);p.vy=landing.vy;p.grounded=true;p.support=landing.platform.id;p.fall=0;p.jumping=false;p.jumpConsumed=false;p.lastGroundedTime=w.time;p.wobble=Math.min(1,.25+impact*.07);
+    p.squashV=(p.squashV||0)-Math.min(4.5,impact*.55);p.expression='land';if(impact>2)emit(w,'land','Aterrizaje.');if(w.jumpBufferUntil>=w.time)startJump(w,held,landing.vy);
+   }else if(p.vy>0){
+    let ceiling=null;
+    for(const o of candidates(level,previous.x,previous.z,p.x,p.z,.01)){
+     const a=sample(o,previous.x,previous.z,previousTime,w),b=sample(o,p.x,p.z,w.time,w);if(!b)continue;
+     const bottom=b.height-(o.h??.6),oldBottom=(a?.height??b.height)-(o.h??.6);
+     if(previous.head<=oldBottom+.025&&p.y+halfHeight(p.m)>=bottom&&(!ceiling||bottom<ceiling.bottom))ceiling={bottom,vy:b.vy};
+    }
+    if(ceiling){p.y=ceiling.bottom-halfHeight(p.m)-.003;p.vy=Math.min(0,ceiling.vy);p.jumpCut=true;p.squashV=-1.3;}
+   }
   }
-  evolveSkin(p,dt,(p.vx-oldX)/dt,(p.vz-oldZ)/dt);p.wobble*=Math.exp(-dt*4);
-  spill(w,level,dt);updateEffects(w,level,dt);
-  if(p.y<w.minY||p.m<1){w.state='fail';emit(w,'fail','Has caído. Reintenta desde la última baliza.');}
-  else if(p.m<(level.need||50)&&!recoverable(w,level)){w.state='fail';emit(w,'fail','No queda masa suficiente. Recupera desde la baliza.');}
+  volumeCollision(w,level);evolveSkin(p,dt,(p.vx-oldX)/dt,(p.vz-oldZ)/dt);bodyDeformation(p,dt,(p.vx-oldX)/dt,(p.vz-oldZ)/dt);p.wobble*=Math.exp(-dt*4);
+  spill(w,level,dt);updateEffects(w,level,dt);if(p.grounded)w.lastGroundY=p.y-halfHeight(p.m);
+  const failFloor=level.fastRecovery?Math.max(w.minY,(w.lastGroundY??p.y)-5.5):w.minY;
+  if(p.y<failFloor||p.m<1){w.state='fail';emit(w,'fail','Has caído. Reintenta desde la última baliza.');}else if(p.m<(level.need||35)&&!recoverable(w,level)){w.state='fail';emit(w,'fail','No queda agua suficiente. Recupera desde el manantial.');}
  }
  function objectHeight(w,level,o){
-  const s=surface(level,o.x,o.z,w.time);
-  return s?s.height:(o.y||0);
+  let best=null,distance=Infinity;for(const p of candidates(level,o.x,o.z)){
+   if(o.platform&&p.id!==o.platform)continue;
+   const q=sample(p,o.x,o.z,w.time,w);if(!q)continue;
+   const d=Math.abs(q.height-(o.y??0));if(d<distance){best=q;distance=d;}
+  }
+  return best?best.height:(o.y||0);
  }
  function nearby(w,level){
   if(w.state!=='run'||!w.p.grounded)return null;
@@ -215,6 +309,7 @@
   if(o.type==='capsule'){
    const gain=Math.min(100-p.m,o.amount||24);p.m+=gain;w.collected.add(o.id);burst(w,o.x,p.y,o.z,'#a4ffb2');emit(w,'power','Cápsula: +'+Math.round(gain)+'% de masa.');
   }else if(o.type==='checkpoint'){
+   if(level.refillCheckpoints&&p.m<75){const gain=75-p.m;p.m=75;w.loss=Math.max(0,w.loss-gain);}
    w.visited.add(o.id);w.checkpoint={x:o.x,y:objectHeight(w,level,o)+halfHeight(p.m),z:o.z,m:p.m,activated:[...w.activated],collected:[...w.collected],visited:[...w.visited],loss:w.loss,committed:w.committed,explored:w.explored};burst(w,o.x,p.y,o.z,'#81e9ff',16);emit(w,'checkpoint','Baliza guardada.');
   }else if(o.type==='relay'){
    const cost=o.cost??25;
@@ -232,10 +327,11 @@
  }
  function restore(w,level){
   if(!w.checkpoint)return false;
-  const c=w.checkpoint;w.p={x:c.x,y:c.y,z:c.z,m:c.m,vx:0,vy:0,vz:0,skin:Array(N).fill(1),skinV:Array(N).fill(0),grounded:true,support:null,fall:0,wobble:0,shear:0,lipX:0,lipZ:0};
-  w.activated=new Set(c.activated);w.collected=new Set(c.collected);w.visited=new Set(c.visited);w.loss=c.loss;w.committed=c.committed;w.explored=c.explored;w.beads=[];w.particles=[];w.spillBank=0;w.tilts={};w.time+=8;w.state='run';
-  const s=surface(level,c.x,c.z,w.time);if(s){w.p.y=s.height+halfHeight(c.m);w.p.support=s.platform.id;}
-  emit(w,'checkpoint','Recuperación desde baliza: +8 s.');return true;
+  const c=w.checkpoint;if(level.refillCheckpoints&&c.m<75)c.m=75;w.p={x:c.x,y:c.y,z:c.z,m:c.m,vx:0,vy:0,vz:0,skin:Array(N).fill(1),skinV:Array(N).fill(0),grounded:true,support:null,fall:0,wobble:0,shear:0,lipX:0,lipZ:0};
+  Object.assign(w.p,{squash:0,squashV:0,slushX:0,slushZ:0,expression:'calm',jumpAge:0,jumpConsumed:false,lastGroundedTime:w.time});w.jumpHeld=false;w.jumpBufferUntil=-1;
+  w.activated=new Set(c.activated);w.collected=new Set(c.collected);w.visited=new Set(c.visited);w.loss=c.loss;w.committed=c.committed;w.explored=c.explored;w.beads=[];w.particles=[];w.spillBank=0;w.tilts={};w.time+=level.checkpointPenalty??0;w.state='run';
+  const s=surface(level,c.x,c.z,w.time);if(s){w.p.y=s.height+halfHeight(c.m);w.p.support=s.platform.id;w.lastGroundY=s.height;}
+  emit(w,'checkpoint','Agua recuperada desde el último manantial.');return true;
  }
- root.LabPhysics={create,step,sample,surface,platformPose,obstaclePose,nearby,interact,restore,radius,halfHeight,evolveSkin,recoverable,objectHeight};
+ root.LabPhysics={create,step,sample,surface,platformPose,obstaclePose,nearby,interact,restore,radius,halfHeight,evolveSkin,recoverable,objectHeight,broadphaseStats};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,9 +1,11 @@
-# Evolución 0.8
+# Cambios 0.9 / Numa
 
-Reemplazo del render 2D por WebGL con escenarios y líquido tridimensionales, cámara frontal elevada estable y arquitectura separada de controles, simulación, contenido y presentación.
+Un solo nivel de naturaleza sustituye los dieciséis experimentos breves. Se conservó WebGL/Three.js y el envoltorio Android, reemplazando contenido, personaje, movimiento y presentación.
 
-Primero se integró y verificó una sección vertical con pendiente, mesa móvil, checkpoint y salida. Después se construyó una campaña de cuatro tutoriales y doce niveles en tres mundos. Se incorporan hielo, gel, corrientes reversibles, compuertas, rotores, balancines, mesas ascendentes, puentes de masa y secretos opcionales.
+Agua azul con ojos, mirada, parpadeo y respuestas físicas de masa. Salto variable, memoria de pulsación y margen de borde; aterrizaje, techo y colisiones laterales en pisos superpuestos. Control móvil con un pulgar de movimiento y un pulgar para salto/freno deslizante, configuración lateral y mando.
 
-Se verifican los dieciséis recorridos con entradas continuas y física real. Pruebas adicionales de masa, colisiones, gotas, checkpoints, WebGL, cámara, controles táctiles, multitáctil, resultado y progresión. Android añade orientación vertical/horizontal y conserva el paquete y la firma de prueba anteriores.
+Naturaleza procedural, raíces, troncos, hojas, corrientes, cueva y cascada. El mapa continuo incluye aproximadamente 850 m, 46 saltos, nueve regiones y diez pozas y desvíos. Las pozas guardan partida y reponen agua; reintento rápido sin penalización artificial.
 
-No es simulación volumétrica: se usa cuerpo deformable superficial, soporte por alturas y gotas balísticas. No se ha medido rendimiento en un teléfono físico. El balance de dificultad requiere pruebas humanas; se conservan como evidencia capturas, vídeo y pruebas ejecutables.
+El objetivo humano de 15–25 min y la diversión NO están validados. Se aportan rutas automatizadas, capturas, grabación y un registro local con tiempos, caídas, saltos, reintentos y comentarios del jugador para evaluar y ajustar el nivel.
+
+La simulación es una aproximación de cuerpo líquido deformable, no un solver volumétrico. El rendimiento de móvil físico sigue pendiente.

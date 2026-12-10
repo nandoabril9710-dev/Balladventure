@@ -6,3 +6,5 @@ verification/
 *.idsig
 preview*.png
 preview*.webm
+preview*-frames/
+preview*.gif

@@ -1,14 +1,14 @@
-# Arquitectura 0.8 / Kinetic Worlds 3D
+# Arquitectura 0.9 / Numa Naturaleza
 
-- `physics3d.js`: simulación pura, cinemática compartida, superficies, masa, gotas y progresión física.
-- `controls3d.js`: teclado, joystick flotante, freno multitáctil y sensores, sin dependencia del render.
-- `renderer3d.js`: escena WebGL real, cámara en perspectiva, materiales y recursos procedurales, calidad adaptable.
-- `levels3d.js`: cuatro tutoriales y doce niveles diseñados mediante plataformas continuas y rutas de prueba.
-- `app3d.js`: interfaz, estados, audio, guardado y migración, reloj físico fijo a 120 Hz.
-- `tilt.js`: calibración y filtrado de sensores.
-- `vendor/three.min.js`: motor fijado con licencia MIT local.
-- `MainActivity.java`: envoltorio Android offline con sensores, pausa y pantalla completa.
+- `physics3d.js`: salto variable, buffer/coyote, cuerpo de agua, colisiones por volúmenes y alturas superpuestas, plataformas móviles, gotas y checkpoints. Índice espacial para el mapa largo.
+- `controls3d.js`: joystick libre, un único pulgar para salto/freno deslizante, teclado, mando y sensores.
+- `renderer3d.js`: naturaleza procedural WebGL, personaje expresivo, masa visual, sombras y cámara frontal.
+- `levels3d.js`: un mapa continuo, regiones internas, 46 saltos, checkpoints y rutas principal/opcionales de prueba.
+- `app3d.js`: estados, audio acuático, guardado de pozas, preferencias y telemetría local exportable con observaciones humanas.
+- `tilt.js`: calibración y filtrado.
+- `vendor/three.min.js`: motor 3D fijado y licencia local.
+- `MainActivity.java`: WebView offline, pausa, sensores y orientación vertical/horizontal.
 
-`index.html` carga únicamente estos módulos de la versión 3D. Las versiones 2D anteriores permanecen en el historial Git y en sus Releases.
+El guardado `numa-nature-v1` contiene una sesión recuperable desde checkpoint y el registro local. El historial anterior permanece en su clave y se conserva como referencia; no se mezclan medallas ni posiciones entre mapas incompatibles.
 
-Consulta README.md para controles, campaña, comprobaciones, aproximaciones físicas y compilación.
+Consulta README.md para jugar y compilar, y docs/NATURALEZA.md para auditoría, mapa y evidencia de pruebas.
