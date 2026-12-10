@@ -34,12 +34,22 @@ try{
  must(document.documentElement.scrollWidth<=innerWidth,'horizontal layout');
  must(!$('stick')&&!!$('brake')&&!$('drop')&&!$('retry')&&!$('mode'),'brake available and obsolete controls removed');
  $('dialog').querySelector('.primary').click();must(state==='run','start button');
- const [wx,wy]=toWorld(1,0),[px,py]=elevate(wx,wy);must(px>0&&Math.abs(py)<1e-8,'control screen projection');
+ for(const [sx,sy] of [[1,0],[0,1],[-1,0],[0,-1],[.6,.8]]){const [wx,wy]=toWorld(sx,sy),[px,py]=elevate(wx,wy,4);must(Math.abs(wx-sx)<1e-8&&Math.abs(wy-sy)<1e-8&&Math.abs(px-sx)<1e-8&&Math.abs(py-sy)<1e-8,'free screen-aligned axes independent of elevation');}
  reset(0,true);p.x=2.065;p.y=6.55;const startR=radius();
  for(let n=0;n<25;n++)step(.015,[0,0]);
  must(p.m<100&&radius()<startR&&beads.some(b=>!b.relay)&&Math.abs(p.m+losses.rim-100)<1e-7,'loss, smaller drop and detached fragments');
- const old=p.m;p.x=3.5;p.y=6.5;for(let n=0;n<18;n++)step(.012,[0,0]);must(p.m===old,'no loss away from edges');
- draw(1);must(isoCache.has(level)&&canvas.width>=innerWidth*.8&&canvas.height>=innerHeight*.8,'isometric render');
+ const old=p.m;p.x=3.5;p.y=6.5;for(let n=0;n<18;n++)step(.012,[0,0]);must(p.m>=old&&Math.abs(p.m+losses.rim-100)<1e-7,'no loss away from edges; recovered mass remains conserved');
+ draw(1);must(isoCache.has(level)&&canvas.width>=innerWidth*.8&&canvas.height>=innerHeight*.8,'top-down render');
+ reset(0,true);p.m=80;losses.rim=20;elapsed=1;
+ const fragment={x:p.x,y:p.y,base:p.z,z:.05,amount:10,life:.5,born:0,relay:false};
+ beads=[{...fragment,relay:true}];reabsorb();must(p.m===80&&beads[0].life>0,'relay mass cannot be reclaimed');
+ beads=[{...fragment,z:-.2}];reabsorb();must(p.m===80,'falling mass cannot be reclaimed');
+ beads=[{...fragment,born:.99}];reabsorb();must(p.m===80,'fresh spill cannot immediately self-absorb');
+ beads=[{...fragment}];reabsorb();must(p.m===90&&losses.rim===10&&beads[0].life===0,'recover nearby liquid and preserve mass accounting');
+ p.m=50;beads=[{...fragment,born:elapsed}];must(recoverable(),'surface liquid preserves a recoverable run during grace');
+ beads=[];must(!recoverable(),'insufficient mass without recovery ends the run');
+ reset(0);window.vectorPause();must(!menu&&state==='ready','native pause leaves ready screen intact');
+ reset(0,true);window.vectorPause();must(menu&&state==='run'&&!touch&&!brake&&keys.size===0,'native lifecycle pauses and clears controls');
  for(let i=0;i<tutorialCount;i++){
   must(levels[i].m.length===9&&levels[i].m.every(x=>x.length===9),'map dimensions');
   reset(i,true);

@@ -104,8 +104,15 @@ public final class MainActivity extends Activity implements SensorEventListener 
     @Override protected void onPause() {
         active = false;
         syncSensor();
-        if (game != null) game.onPause();
+        if (game != null) {
+            game.evaluateJavascript("window.vectorPause&&window.vectorPause()", null);
+            game.onPause();
+        }
         super.onPause();
+    }
+    @Override public void onBackPressed() {
+        if (game != null) game.evaluateJavascript("window.vectorPause&&window.vectorPause()", null);
+        else super.onBackPressed();
     }
     @Override protected void onDestroy() {
         if (game != null) {

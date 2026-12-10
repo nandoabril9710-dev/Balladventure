@@ -2,7 +2,7 @@
 const {spawn}=require('node:child_process'),{pathToFileURL}=require('node:url'),{mkdtempSync}=require('node:fs');
 const app=spawn(process.argv[2],['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--remote-allow-origins=*','--user-data-dir='+mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'vector-06-')),'about:blank'],{stdio:['ignore','ignore','pipe']});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-const timeout=setTimeout(()=>{app.kill();process.exit(2);},32000);
+const timeout=setTimeout(()=>{app.kill();process.exit(2);},60000);
 const must=(flag,msg)=>{if(!flag)throw Error(msg);};
 (async()=>{
  const base=await new Promise((r,j)=>{let s='';app.stderr.on('data',d=>{s+=d;const m=s.match(/DevTools listening on ws:\/\/([^/]+)/);if(m)r('http://'+m[1]);});app.on('exit',()=>j(Error('Chrome exited')));});
@@ -31,19 +31,36 @@ const must=(flag,msg)=>{if(!flag)throw Error(msg);};
   must(await run("!!document.querySelector('#brake')&&!document.querySelector('#stick,#drop,#retry,#mode')"),'Brake missing or obsolete controls present');
   must(await run("action.hidden&&state==='run'"),'Action showing away from an object');
   const player=async()=>{const [x,y]=await run('projection.world(p.x,p.y,p.z)');return {x,y};};
-  const initial=await run('elevate(p.x,p.y)');
+  // Touch creates a neutral floating stick. Movement is relative to this finger,
+  // independent of player location, terrain elevation, or camera orientation.
   let q=await player();
-  await touch('touchStart',{x:q.x+60,y:q.y});await delay(220);
-  await touch('touchMove',{x:q.x+75,y:q.y-10});await delay(130);
-  const after=await run('elevate(p.x,p.y)');await touch('touchEnd');
-  must(after[0]-initial[0]>.19&&Math.abs(after[1]-initial[1])<.25,'Wrong direction from touch and drag '+JSON.stringify([initial,after]));
+  const neutral=await run('[p.x,p.y]');
+  await touch('touchStart',{x:q.x+40,y:q.y});await delay(180);
+  must(await run('hypot(...touchSteering().axis)<.001'),'Initial touch must be neutral');
+  await touch('touchEnd');await delay(90);
+  const untouched=await run('[p.x,p.y]');
+  must(Math.hypot(untouched[0]-neutral[0],untouched[1]-neutral[1])<.005,'Tap must not launch the drop');
+  for(const [dx,dy] of [[1,0],[0,-1],[-1,0],[0,1],[.6,-.8]]){
+   await run('reset(0,true);0');q=await player();
+   const before=await run('[p.x,p.y]');
+   // Alternate the stick origin to ensure the player is not the input origin.
+   const origin={x:q.x-28,y:q.y+12};
+   await touch('touchStart',origin);
+   await touch('touchMove',{x:origin.x+64*dx,y:origin.y+64*dy});
+   const axis=await run('touchSteering().axis');
+   must(Math.abs(axis[0]-dx)<.04&&Math.abs(axis[1]-dy)<.04,'Free drag axis '+JSON.stringify({dx,dy,axis}));
+   await delay(180);
+   const after=await run('[p.x,p.y]');await touch('touchEnd');
+   const mx=after[0]-before[0],my=after[1]-before[1];
+   must(mx*dx+my*dy>.025&&Math.abs(mx*dy-my*dx)<.035,'Motion follows free axis '+JSON.stringify({dx,dy,mx,my}));
+  }
   await delay(350);
   must(await run('!touch&&!nudge&&hypot(p.vx,p.vy)<.20')===true,'Touch release did not brake '+JSON.stringify(await run('({touch:!!touch,nudge:!!nudge,v:hypot(p.vx,p.vy),state,menu})')));
   await run('reset(0,true);0');q=await player();
-  const tap0=await run('elevate(p.x,p.y)[0]');
-  await touch('touchStart',{x:q.x-58,y:q.y});await touch('touchEnd');await delay(350);
-  const tap1=await run('elevate(p.x,p.y)[0]');
-  must(tap1<tap0-.05,'Tap should give a short nudge');
+  await touch('touchStart',q);
+  await touch('touchMove',{x:q.x+4,y:q.y-3});
+  must(await run('hypot(...touchSteering().axis)<.001'),'Stick deadzone rejects finger noise');
+  await touch('touchEnd');
   await run('reset(0,true);0');q=await player();
   await touch('touchStart',{x:q.x-44,y:q.y});await touch('touchCancel');await delay(90);
   must(await run('!touch&&!nudge&&!guide')===true,'Cancel should not steer again');
@@ -58,12 +75,12 @@ const must=(flag,msg)=>{if(!flag)throw Error(msg);};
   await touch('touchStart',{x:ox,y:oy});await touch('touchEnd');
   must(await run("fired.has('R')&&p.m===75&&!touch"),'Touching the object should activate it');
   await run('reset(tutorialCount,true);0');q=await player();
-  const campaign0=await run('p.x-p.y');
-  await touch('touchStart',{x:q.x+52,y:q.y});await delay(350);await touch('touchEnd');
-  must(await run("state==='run'&&isoCache.get(level).big&&!!isoCache.get(level).map&&p.x-p.y>"+(campaign0+.08)),'Campaign motion');
+  const campaign0=await run('p.x');
+  await touch('touchStart',q);await touch('touchMove',{x:q.x+64,y:q.y});await delay(350);await touch('touchEnd');
+  must(await run("state==='run'&&isoCache.get(level).big&&!!isoCache.get(level).map&&p.x>"+(campaign0+.08)),'Campaign motion');
   await touch('touchStart',await center('#select'));await touch('touchEnd');
   must(await run("menu&&Array.from($('dialog').querySelectorAll('button')).some(x=>x.textContent==='Usar inclinación')"),'Inclination belongs in pause');
-  console.log('PASS: '+width+'×'+height+' tap, drag, brake, cancel, near/far actions, real object hit, campaign and pause');
+  console.log('PASS: '+width+'×'+height+' neutral touch, free cardinal/diagonal drag, deadzone, brake, cancel, actions, campaign and pause');
  }
  ws.close();
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{clearTimeout(timeout);app.kill();});
