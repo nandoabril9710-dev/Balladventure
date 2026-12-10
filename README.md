@@ -30,7 +30,7 @@ El trazado principal ronda **850 metros**, con **46 huecos que exigen saltar**, 
 8. Cornisas del retorno.
 9. El corazón del manantial.
 
-Las pozas se activan al acercarte y guardan el recorrido, brotes y pasos abiertos. Reponen al menos 75% de agua; la meta requiere 35%. Puedes continuar desde la última poza después de cerrar el juego. Caer no añade una penalización artificial de tiempo y R permite reintentar inmediatamente. Una caída al vacío se detecta antes de esperar a tocar el fondo del valle.
+Las pozas se activan al acercarte y guardan el recorrido, brotes y pasos abiertos. Son puntos de descanso opcionales: llegar al manantial no exige volver atrás por una poza omitida. Reponen al menos 75% de agua; la meta requiere 35%. Puedes continuar desde la última poza después de cerrar el juego. Caer no añade una penalización artificial de tiempo y R permite reintentar inmediatamente. Una caída al vacío se detecta antes de esperar a tocar el fondo del valle.
 
 **Objetivo de diseño:** 15–25 minutos en una primera partida, sin contar reintentos. **Todavía no está medido con personas.** El controlador automatizado conservador recorre la ruta principal en aproximadamente 8 minutos y 40 segundos; no es una medida de diversión ni una predicción de duración humana.
 

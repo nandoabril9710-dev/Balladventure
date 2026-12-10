@@ -190,5 +190,8 @@ level.objects.push({id:'heart-goal',type:'goal',x:cursor.x,z:cursor.z,y:cursor.y
 level.design={regions:9,jumps:46,initialHumanMinutes:[15,25],humanTimeMeasured:false,optimalRouteTargetMinutes:[5,8],singleAdventure:true};
 level.routeDistance=fullRoute.reduce((sum,p,i)=>i?sum+Math.hypot(p.x-fullRoute[i-1].x,p.z-fullRoute[i-1].z):0,0);
 
+ // Resting saves progress; missing a rest point must never force a long return
+ // journey after the player has already reached the spring legitimately.
+ for(const object of level.objects)if(object.type==='checkpoint')object.required=false;
  root.LabLevels=[level];
 })(typeof window!=='undefined'?window:globalThis);
