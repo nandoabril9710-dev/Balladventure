@@ -64,3 +64,16 @@ footer{font-size:10px;font-weight:600;text-align:center;color:#52727c;line-heigh
 @media(max-width:360px){:root{--side:12px}.kicker span{display:none}.panel>div+div{padding-left:10px}.panel{padding:10px 12px}.panel label{font-size:7px}.sheet{padding:22px 20px}.sheet h2{font-size:28px}.control-help{max-width:160px}}
 @media(max-height:570px){.hud-top{padding-top:7px;gap:4px}.kicker{display:none}h1{font-size:22px;margin:0}.panel{padding:6px 12px;border-radius:12px}.panel label{margin-bottom:2px;font-size:7px}.panel strong{font-size:19px}.gauge{margin-top:3px}.info{min-height:18px}#hint{padding:3px 6px}.hud-bottom{padding-bottom:5px}.control-strip{margin-bottom:0}#brake{min-height:44px}footer{min-height:19px}.sheet{padding:17px;max-height:95%}.sheet:before{padding-bottom:8px;margin-bottom:8px}.sheet h2{font-size:24px;margin:4px 0 8px}.sheet p{margin:6px 0}.sheet .chapter{margin:5px 0}.control-help{font-size:9px}}
 @media(prefers-reduced-motion:reduce){button,.gauge b{transition:none}}
+/* Perspective gameplay keeps the laboratory unobscured. */
+.hud-top{width:min(100%,760px)}
+.brand{filter:drop-shadow(0 1px 4px #efffff88)}
+.panel{background:linear-gradient(120deg,#f8fff2e8,#f1fbf3d1)}
+.hud-bottom{width:min(100%,760px)}
+.control-help,footer{color:#234d5b;text-shadow:0 1px 3px #eafffcbb}
+#interact{left:50%;bottom:max(80px,env(safe-area-inset-bottom));top:auto!important;transform:translateX(-50%);min-width:150px;min-height:46px;border:1px solid #f4fff4b0;background:#204d58ee;box-shadow:0 10px 30px #10374333}
+#joystick{position:fixed;z-index:2;width:128px;height:128px;border-radius:50%;border:1px solid #efffffb3;background:#ecfff518;transform:translate(-50%,-50%);pointer-events:none;box-shadow:inset 0 0 0 20px #efffff08}
+#joystick[hidden]{display:none}
+#joystick i{position:absolute;left:45px;top:45px;width:38px;height:38px;background:#f4fff6b0;border:2px solid #fff;border-radius:50%;box-shadow:0 3px 12px #092d4929}
+.migration{padding:9px 12px;border-left:3px solid #087f79;background:#087f790a;font-size:11px!important}
+.sheet:before{content:'GOTA VECTOR / KINETIC WORLDS 3D'}
+@media(min-width:850px) and (min-height:600px){.hud-top{left:24px;transform:none;width:440px}.hud-bottom{width:calc(100% - 48px);max-width:1100px}.panel{max-width:410px}.info{max-width:410px}}

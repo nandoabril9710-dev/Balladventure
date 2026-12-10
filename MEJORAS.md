@@ -1,21 +1,9 @@
-# Cambios 0.7 / Liquid Lab
+# Evolución 0.8
 
-## Control
+Reemplazo del render 2D por WebGL con escenarios y líquido tridimensionales, cámara frontal elevada estable y arquitectura separada de controles, simulación, contenido y presentación.
 
-Se elimina la transformación entre direcciones de pantalla e isometría. El arrastre es relativo al inicio del contacto, independiente del jugador y la cámara. Zona muerta 7 px y rango analógico 64 px. Tocar no aplica movimiento; soltar desacelera. Freno con segundo dedo, teclado y sensor opcional.
+Primero se integró y verificó una sección vertical con pendiente, mesa móvil, checkpoint y salida. Después se construyó una campaña de cuatro tutoriales y doce niveles en tres mundos. Se incorporan hielo, gel, corrientes reversibles, compuertas, rotores, balancines, mesas ascendentes, puentes de masa y secretos opcionales.
 
-## Gráficos
+Se verifican los dieciséis recorridos con entradas continuas y física real. Pruebas adicionales de masa, colisiones, gotas, checkpoints, WebGL, cámara, controles táctiles, multitáctil, resultado y progresión. Android añade orientación vertical/horizontal y conserva el paquete y la firma de prueba anteriores.
 
-Renderer cenital reconstruido: laboratorio luminoso, pistas de porcelana, biseles y sombras, bordes coral, cápsulas y balizas físicas, rampas señalizadas, reflejos cromados y joystick flotante visible durante el contacto. Recursos procedurales originales. Canvas limitado a 1450 px por lado y DPR máximo 2; escenarios estáticos cacheados.
-
-## Física
-
-Contorno con tensión superficial amortiguada y acoplamiento entre muestras, conservación aproximada de área, deformación por movimiento y contacto con borde. El derrame usa el contorno. Pequeñas gotas desprendidas se pueden reabsorber antes de caer, sin recuperar masa de relés ni duplicar masa. El cálculo de derrota contempla masa recuperable.
-
-## Android
-
-Versión 0.7.0, versionCode 7. Pausa nativa al enviar a segundo plano o pulsar Atrás. Firma de prueba mantenida en caché para actualizar 0.6 del mismo repositorio.
-
-## Validación
-
-Pruebas de sensor, recorrido de nueve circuitos, cámara en varios formatos, movimientos cardinales y diagonales mediante eventos táctiles, zona muerta, toque neutro, liberación, freno, cancelación, balizas, cápsulas, relés y recuperación de masa. Capturas revisadas de navegador con emulación móvil. Falta probar sensor real, temperatura y rendimiento sostenido en Android físico.
+No es simulación volumétrica: se usa cuerpo deformable superficial, soporte por alturas y gotas balísticas. No se ha medido rendimiento en un teléfono físico. El balance de dificultad requiere pruebas humanas; se conservan como evidencia capturas, vídeo y pruebas ejecutables.

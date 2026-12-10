@@ -25,7 +25,8 @@ jobs:
         run: |
           for file in src/main/assets/*.js; do node --check "$file"; done
           node tests/tilt-smoke.cjs
-          node tests/surface-smoke.cjs
+          node tests/physics3d-smoke.cjs
+          node tests/routes3d.cjs
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -42,12 +43,12 @@ jobs:
         run: |
           mkdir -p "$HOME/.android"
           bash build.sh
-          sha256sum out/Gota_Vector_0.7_Android.apk > out/SHA256SUMS.txt
+          sha256sum out/Gota_Vector_0.8_Android.apk > out/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Gota-Vector-0.7-Android
+          name: Gota-Vector-0.8-Android
           path: |
-            out/Gota_Vector_0.7_Android.apk
+            out/Gota_Vector_0.8_Android.apk
             out/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 90
@@ -56,4 +57,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="build-${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" out/Gota_Vector_0.7_Android.apk out/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Gota Vector 0.7 · compilación ${GITHUB_RUN_NUMBER}" --notes "APK de prueba para Android 8.0 o superior. Liquid Lab: cámara cenital, control analógico libre a 360 grados, mercurio cromado deformable y recuperación de gotas. Firma de prueba; las actualizaciones conservan compatibilidad mientras se mantenga la caché de firma."
+          gh release create "$tag" out/Gota_Vector_0.8_Android.apk out/SHA256SUMS.txt docs/media/*.png docs/media/gameplay.webm --target "$GITHUB_SHA" --title "Gota Vector 0.8 · compilación ${GITHUB_RUN_NUMBER}" --notes "APK de prueba para Android 8.0 o superior. Kinetic Worlds 3D: perspectiva frontal, líquido deformable, cuatro tutoriales y doce niveles en tres mundos. Firma de prueba; las actualizaciones conservan compatibilidad mientras se mantenga la caché de firma."

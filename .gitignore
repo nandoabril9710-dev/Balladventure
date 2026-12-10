@@ -4,4 +4,5 @@ verification/
 *.keystore
 *.apk
 *.idsig
-preview.png
+preview*.png
+preview*.webm

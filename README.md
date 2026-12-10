@@ -1,40 +1,61 @@
-# Balladventure · Gota Vector 0.7 / Liquid Lab
+# Gota Vector 0.8 — Kinetic Worlds 3D
 
-Juego de habilidad cenital: inclina una gota de metal líquido, conserva su masa y supera nueve circuitos. Diseño y recursos propios; Mercury Meltdown Remix sirve como referencia de sensación y materiales.
+Juego offline de habilidad y puzles físicos para Android. Mercurio deformable, cámara frontal elevada y escenarios tridimensionales originales. Incluye cuatro experimentos de iniciación y doce niveles de campaña, repartidos en tres mundos.
 
-## Descargar APK
+[Descargar APK](https://github.com/nandoabril9710-dev/Balladventure/releases/latest)
 
-Entra en [Releases](https://github.com/nandoabril9710-dev/Balladventure/releases/latest) y descarga `Gota_Vector_0.7_Android.apk`. Android 8.0 o superior. Cada cambio en `main` compila, verifica y publica automáticamente; también se puede ejecutar **Actions → Compilar APK Android → Run workflow**.
+## Jugar
 
-La firma de prueba se conserva mediante caché de Actions. Mientras esa firma siga disponible, 0.7 actualiza la compilación 0.6 de este repositorio y conserva el progreso. Una versión firmada con otra clave requiere desinstalarse primero.
+Apoya un dedo en una zona libre y arrastra: ese punto se convierte en el centro de un joystick analógico flotante. Derecha siempre es derecha en pantalla; la cámara sigue al jugador sin girar sus ejes. Suelta para desacelerar y mantén **Freno** con un segundo dedo para maniobrar. Pulsa el botón de acción al acercarte a cápsulas, balizas, relés, descubrimientos y salida.
 
-## Controles libres
+Teclado: WASD/flechas, Espacio o Mayús para frenar, E para interactuar, Escape para pausa, R para reiniciar. En Opciones: calidad alta/rendimiento/adaptable, sensibilidad, movimiento de cámara reducido, sonido e inclinación calibrable. Android permite vertical y horizontal; Atrás y cambio a segundo plano pausan el experimento.
 
-- Apoya el dedo en cualquier zona libre: ahí se establece el centro de un joystick flotante.
-- Arrastra en cualquier dirección para inclinar; más distancia aplica más aceleración. Derecha siempre mueve a la derecha y arriba siempre mueve hacia arriba.
-- El toque estático es neutro. Soltar desacelera. Mantén **Freno** con un segundo dedo para maniobras precisas.
-- Cerca de objetos, pulsa el objeto o su botón contextual.
-- Teclado: WASD/flechas, Espacio/Mayús para frenar, E para interactuar, Escape para pausa, R para reiniciar.
-- Inclinación opcional en Pausa; se calibra sin girar los ejes según la pista.
+## Campaña
 
-## Liquid Lab
+| Mundo | Experimentos | Ideas principales |
+|---|---|---|
+| Iniciación | Primer contacto; Cambiar de tacto; El precio del puente; Ritmo y memoria | Control, pendiente, mesa móvil, hielo/gel, relé y baliza |
+| Jardines cinéticos | Pétalos en equilibrio; La mesa que escucha; Danza de los brazos; El jardín suspendido | Equilibrio, curvas, barras giratorias y puentes de masa |
+| Fábrica de mareas | La corriente cambia; Freno de cristal; Las puertas respiran; Turno de mareas | Corrientes reversibles, inercia, ciclos y desvíos |
+| Observatorio prisma | Mesas flotantes; Contrapesos de luz; Órbitas cruzadas; La máquina imposible | Mesas ascendentes, balancines y combinación final |
 
-Cámara cenital sin transformación isométrica, superficies cerámicas biseladas, marcadores físicos, rampas con dirección de caída, sombras de contacto y mercurio cromado con reflejos de estudio. El contorno usa un modelo amortiguado de tensión superficial; responde a velocidad, aceleración y derrames. Las gotas pequeñas se pueden recuperar por contacto antes de caer; la masa entregada a relés es irreversible.
+Los niveles se desbloquean al completar el anterior. Las estrellas premian completar, conservar masa y tiempo. Los descubrimientos son objetivos opcionales de exploración. Las balizas guardan masa, cápsulas, descubrimientos y mecanismos; recuperarse añade ocho segundos.
 
-La implementación usa Canvas 2D y física propia a pasos subdivididos, sin dependencias ni red. No es una simulación volumétrica Navier–Stokes ni un motor 3D. La prioridad de esta versión es legibilidad, control y rendimiento móvil.
+## Capturas y demostración
 
-## Jugar y comprobar
+![Jardines cinéticos](docs/media/gardens.png)
 
-Abre `src/main/assets/index.html` en Chrome/Edge. No hace falta instalar dependencias.
+![Observatorio prisma](docs/media/prism.png)
+
+[Demostración breve del juego real (WebM)](docs/media/gameplay.webm). Grabada con entradas programadas sobre la simulación y renderizador WebGL en un navegador con GPU por software; su fluidez no representa el rendimiento de un teléfono.
+
+## Tecnología
+
+Three.js 0.160.1 incluido localmente (licencia MIT en `src/main/assets/vendor/THREE-LICENSE.txt`). WebGL con cámara en perspectiva, geometría volumétrica, materiales PBR, iluminación, sombras y entorno de reflexión procedural. No se descargan recursos durante el juego. Se eligió esta versión fijada para conservar la distribución clásica offline y compatibilidad WebGL con WebView; no depende de un CDN.
+
+La simulación es propia e independiente del render: altura y gravedad 3D, colisiones con mecanismos, plataformas dinámicas, masa y gotas balísticas. Un contorno de 32 nodos con resortes amortiguados controla la deformación superficial; las gotas pueden desprenderse y reunirse por contacto. Es una aproximación jugable de cuerpo líquido, no un solver volumétrico de Navier–Stokes/SPH. Las plataformas usan superficies de altura; no hay túneles con múltiples pisos superpuestos en esta campaña.
+
+La calidad adaptable selecciona límites por capacidad del dispositivo y reduce sombras/resolución tras cuadros lentos sostenidos. La resolución del canvas se limita a 1450 px en el lado mayor. Las estadísticas de `renderer.stats` indican llamadas, triángulos y coste CPU de envío; no son una medición de FPS en Android.
+
+## Guardado y actualización
+
+Mismo identificador Android y misma firma de prueba en caché que 0.7: puede actualizar esa versión si la firma sigue disponible. La migración lee `gota-vector-v01`, conserva historial anterior y desbloquea la entrada a la nueva campaña si se completó el tutorial previo; las medallas antiguas no se asignan a niveles distintos. La progresión nueva se guarda en `gota-vector-3d-v1`. No desinstales primero si quieres conservar el guardado.
+
+## Verificación
 
 ```
+node tests/physics3d-smoke.cjs
+node tests/routes3d.cjs
 node tests/tilt-smoke.cjs
-node tests/touch-layout.cjs /ruta/a/chrome /ruta/absoluta/index.html
-node tests/render-smoke.cjs /ruta/a/chrome /ruta/absoluta/index.html captura.png
+node tests/3d-browser.cjs /ruta/a/chrome /ruta/absoluta/index.html captura.png
 ```
 
-Las pruebas recorren nueve circuitos, verifican balizas, relés, cápsulas y masa, y comprueban cámara y entradas táctiles reales en vertical y horizontal. Los sensores y rendimiento sostenido requieren comprobación en teléfono físico.
+Los dieciséis recorridos se completan mediante controles continuos, sin teletransportación ni cambios de masa. También se verifican colisiones, superficies dinámicas, conservación de masa, balizas, estabilidad, WebGL, cámara en tres formatos, controles táctiles reales y freno multitáctil, pausa y resultado/progresión. La escena inicial usa alrededor de 15.000 triángulos; las escenas probadas de campaña rondan 20.000. Las cifras son de la versión de prueba, no garantías de rendimiento móvil.
+
+Pendiente: sensor físico, temperatura, duración de batería y rendimiento sostenido en distintos teléfonos Android. Los doce niveles son recorridos completos con desafíos combinables; el balance fino necesita sesiones humanas de juego.
 
 ## Compilar
 
-JDK 21 y Android SDK con plataforma 36 y build-tools 36.0.0. Define `JAVA_HOME` y `ANDROID_SDK_ROOT`, ejecuta `bash build.sh`. El APK firmado queda en `out/Gota_Vector_0.7_Android.apk`.
+JDK 21, Android SDK plataforma 36 y build-tools 36.0.0. Define `JAVA_HOME` y `ANDROID_SDK_ROOT` y ejecuta `bash build.sh`. Salida: `out/Gota_Vector_0.8_Android.apk`.
+
+Cada cambio en `main` ejecuta pruebas, compila, verifica firma/alineación y publica el APK en Releases. Android 8.0 o superior con WebView actualizado y soporte WebGL. También puedes abrir `src/main/assets/index.html` en Chrome/Edge sin servidor.
