@@ -1,0 +1,7 @@
+out/
+verification/
+*.jks
+*.keystore
+*.apk
+*.idsig
+preview.png
