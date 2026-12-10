@@ -37,3 +37,7 @@ w=P.create(base);w.p.y=P.halfHeight(100)+.12;w.p.vy=-2;w.p.grounded=false;w.p.su
 // the body behind when it loses support.
 w=P.create(moving);P.step(w,moving,dt,{});P.step(w,moving,dt,{jump:true});must(w.p.vx>.3&&!w.p.grounded,'take-off inherits moving support lateral velocity');
 console.log('PASS nature recovery/input details: prompt canopy fall, released landing buffer, moving support take-off');
+// Restoring a lower-floor checkpoint must not place the player on a roof above it.
+const layeredSave={...base,refillCheckpoints:true,platforms:[...base.platforms,{id:'save-roof',x:0,z:0,y:2.5,w:5,d:5,h:.6}],objects:[{id:'lower-save',type:'checkpoint',x:0,z:0,y:0}]};
+const layeredWorld=P.create(layeredSave);P.interact(layeredWorld,layeredSave);layeredWorld.state='fail';P.restore(layeredWorld,layeredSave);must(layeredWorld.p.support==='ground'&&layeredWorld.p.y<1,'checkpoint restores its own floor below an overlapping roof');
+console.log('PASS layered checkpoint restore');

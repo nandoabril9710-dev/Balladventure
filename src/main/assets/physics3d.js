@@ -330,7 +330,7 @@
   const c=w.checkpoint;if(level.refillCheckpoints&&c.m<75)c.m=75;w.p={x:c.x,y:c.y,z:c.z,m:c.m,vx:0,vy:0,vz:0,skin:Array(N).fill(1),skinV:Array(N).fill(0),grounded:true,support:null,fall:0,wobble:0,shear:0,lipX:0,lipZ:0};
   Object.assign(w.p,{squash:0,squashV:0,slushX:0,slushZ:0,expression:'calm',jumpAge:0,jumpConsumed:false,lastGroundedTime:w.time});w.jumpHeld=false;w.jumpBufferUntil=-1;
   w.activated=new Set(c.activated);w.collected=new Set(c.collected);w.visited=new Set(c.visited);w.loss=c.loss;w.committed=c.committed;w.explored=c.explored;w.beads=[];w.particles=[];w.spillBank=0;w.tilts={};w.time+=level.checkpointPenalty??0;w.state='run';
-  const s=surface(level,c.x,c.z,w.time);if(s){w.p.y=s.height+halfHeight(c.m);w.p.support=s.platform.id;w.lastGroundY=s.height;}
+  const s=surface(level,c.x,c.z,w.time,w);if(s){w.p.y=s.height+halfHeight(c.m);w.p.support=s.platform.id;w.lastGroundY=s.height;}
   emit(w,'checkpoint','Agua recuperada desde el último manantial.');return true;
  }
  root.LabPhysics={create,step,sample,surface,platformPose,obstaclePose,nearby,interact,restore,radius,halfHeight,evolveSkin,recoverable,objectHeight,broadphaseStats};
